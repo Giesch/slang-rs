@@ -23,8 +23,9 @@ pub use sys::{
     SlangParameterCategory as ParameterCategory, SlangReflectionGenericArg as GenericArg,
     SlangReflectionGenericArgType as GenericArgType, SlangResourceAccess as ResourceAccess,
     SlangScalarType as ScalarType, SlangSourceLanguage as SourceLanguage, SlangStage as Stage,
-    SlangTypeKind as TypeKind, SlangUUID as UUID, slang_CompilerOptionName as CompilerOptionName,
-    slang_Modifier as Modifier,
+    SlangTypeKind as TypeKind, SlangUUID as UUID,
+    slang_BitfieldPackingRules as BitfieldPackingRules,
+    slang_CompilerOptionName as CompilerOptionName, slang_Modifier as Modifier,
 };
 
 macro_rules! vcall {
@@ -818,4 +819,17 @@ impl CompilerOptions {
     option!(NoMangle, no_mangle(enable: bool));
     option!(ValidateUniformity, validate_uniformity(enable: bool));
     option!(BindlessSpaceIndex, bindless_space_index(index: i32));
+
+    /// Selects this shader's element in the coverage descriptor array.
+    ///
+    /// Supported for SPIR-V and GLSL. The index is a compile-time constant;
+    /// use a stable shader identity rather than load order when caching shaders.
+    pub fn trace_coverage_bindless_index(self, index: i32) -> Self {
+        self.push_ints(CompilerOptionName::TraceCoverageBindlessIndex, index, 0)
+    }
+
+    /// Selects the storage and bit-order rules for bitfields.
+    pub fn bitfield_packing_rules(self, rules: BitfieldPackingRules) -> Self {
+        self.push_ints(CompilerOptionName::BitfieldPackingRules, rules as i32, 0)
+    }
 }

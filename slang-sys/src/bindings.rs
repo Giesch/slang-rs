@@ -489,6 +489,13 @@ pub enum SlangOptimizationLevel {
 }
 #[repr(i32)]
 #[derive(Debug, Copy, Clone, Hash, PartialEq, Eq)]
+pub enum slang_BitfieldPackingRules {
+    Default = 0,
+    Msvc = 1,
+    LegacyMSBFirstMSVC = 2,
+}
+#[repr(i32)]
+#[derive(Debug, Copy, Clone, Hash, PartialEq, Eq)]
 pub enum slang_CompilerOptionName {
     MacroDefine = 0,
     DepFile = 1,
@@ -643,12 +650,14 @@ pub enum slang_CompilerOptionName {
     CoverageManifestOutput = 150,
     TraceCoverageCounterByteWidth = 151,
     TraceCoverageBoolean = 152,
-    CompilerVersion = 153,
     SPIRVUnifiedDescriptorHeapStride = 154,
     WarningLevel = 155,
     SeparateDebugInfoOutput = 156,
     DebugInfoIncludeSource = 157,
-    CountOf = 158,
+    TraceCoverageBindlessIndex = 158,
+    GetCompilerPath = 159,
+    BitfieldPackingRules = 160,
+    CountOf = 161,
 }
 #[repr(i32)]
 #[derive(Debug, Copy, Clone, Hash, PartialEq, Eq)]
@@ -1079,7 +1088,7 @@ pub struct slang_CoverageEntryInfo {
     pub file: *const ::std::os::raw::c_char,
     #[doc = " 1-based source line for this coverage entry, or 0 if the entry\n could not be attributed to a real source line. The current\n implementation reports line, function, and branch entries;\n future revisions may add source-region entries or additional\n branch forms."]
     pub line: u32,
-    #[doc = " Counter slot used by this entry, or\n `kInvalidCoverageCounterIndex` when the entry has no runtime\n counter. The current line/function/branch producers use one\n direct counter per entry. Future source-region coverage may use\n `kInvalidCoverageCounterIndex` for entries whose count is\n derived from other counters or represented through tail-extended\n fields."]
+    #[doc = " Counter slot used by this entry, or\n `kInvalidCoverageCounterIndex` when the entry has no runtime\n counter.\n\n This is NOT unique per entry. Line coverage coalesces entries\n that provably execute together (those in one basic block with\n nothing between them that can abandon the invocation) onto a\n single counter, which is what keeps instrumented shader code\n small. Several entries therefore report the same\n `counterIndex`, and `getCounterCount()` is correspondingly\n smaller than the entry count.\n\n Read results per entry (`counters[entry.counterIndex]` for each\n entry), never per counter: a counter does not identify one\n source location. Sizing a readback buffer from the entry count\n rather than the counter count is a bug.\n\n Function and branch entries always use a dedicated counter.\n Future coverage modes may use `kInvalidCoverageCounterIndex`\n for entries whose count is derived from other counters or\n represented through tail-extended fields."]
     pub counterIndex: u32,
     #[doc = " Semantic kind of this source coverage entry."]
     pub kind: slang_CoverageEntryKind,
@@ -1143,7 +1152,7 @@ pub struct slang_SyntheticResourceInfo {
     pub id: u32,
     #[doc = " The Slang binding kind represented by this synthetic\n resource."]
     pub bindingType: slang_BindingType,
-    #[doc = " Number of logical resources in the synthetic binding. Most\n current instrumentation resources are scalar (`1`)."]
+    #[doc = " Number of logical resources in the synthetic binding. Most\n instrumentation resources are scalar (`1`).\n\n `kUnboundedSyntheticResourceArraySize` when the resource is an\n unbounded descriptor array whose descriptor count is a host\n runtime decision the compiler cannot see -- the coverage buffer\n under `-trace-coverage-bindless-index` is declared this way\n deliberately, so that a shader does not constrain how many\n shaders the host binds alongside it. A host sizing a descriptor\n array must not read this as a count.\n\n For coverage, this sentinel and `bindlessIndex >= 0` are set\n together and always agree, so testing either one identifies the\n bindless form. They are separate fields because they answer\n different questions -- `arraySize` describes the binding's shape\n for any synthetic resource, while `bindlessIndex` says which\n element this shader uses -- and a future synthetic resource\n could be an unbounded array without having a per-shader index."]
     pub arraySize: u32,
     #[doc = " Whether the resource is global/root-scoped or attached to a\n specific entry point. Coverage currently reports a global\n resource; entry-point scoped resources are reserved for future\n synthetic-resource producers."]
     pub scope: slang_SyntheticResourceScope,
@@ -1160,6 +1169,8 @@ pub struct slang_SyntheticResourceInfo {
     pub uniformStride: i32,
     #[doc = " Optional stable debug name for the synthetic resource. The\n returned pointer is valid for the lifetime of the metadata\n object."]
     pub debugName: *const ::std::os::raw::c_char,
+    #[doc = " Index of this shader's element within the synthetic resource's\n descriptor array, or `-1` when the resource is bound as a single\n descriptor rather than as an element of an array.\n\n Coverage sets this from `-trace-coverage-bindless-index`. In that\n form `__slang_coverage` is an unbounded array of buffers, so a\n single `(space, binding)` serves every shader in a pipeline and\n each shader accesses `__slang_coverage[bindlessIndex]`. Reading it\n back here saves a host from having to track the value it passed at\n compile time in order to report on the result.\n\n This field is past the v1 struct size, so it is only written when\n the caller's `structSize` covers it. A caller compiled against an\n older header keeps its own struct layout and never sees it."]
+    pub bindlessIndex: i32,
 }
 #[repr(C)]
 #[derive(Debug, Copy, Clone)]
@@ -2110,6 +2121,12 @@ unsafe extern "C" {
 }
 unsafe extern "C" {
     pub fn spReflectionTypeLayout_getContainerVarLayout(
+        type_: *mut SlangReflectionTypeLayout,
+    ) -> *mut SlangReflectionVariableLayout;
+}
+unsafe extern "C" {
+    #[doc = " Get the variable layout for the \"content\" of a container-like type layout.\n\n The \"content\" is what a container holds, as opposed to the container (\"wrapper\") itself: the\n single element for a constant buffer / parameter block / texture buffer, and the sequence of\n elements for a structured buffer. For a constant buffer / parameter block / texture buffer\n this returns the element variable layout, whose offsets are relative to the container (they\n account for the container's own resource usage). For a structured buffer this returns a\n variable layout over an (unbounded) array of the element type at offset zero, so element\n stride and element type can be queried through the normal array-layout accessors. Returns\n null for type layouts that are not container-like."]
+    pub fn spReflectionTypeLayout_GetContentVarLayout(
         type_: *mut SlangReflectionTypeLayout,
     ) -> *mut SlangReflectionVariableLayout;
 }

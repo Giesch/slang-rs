@@ -1,6 +1,45 @@
 use crate as slang;
 
 #[test]
+fn trace_coverage_bindless_index_option() {
+    let options = slang::CompilerOptions::default().trace_coverage_bindless_index(7);
+
+    assert_eq!(options.options.len(), 1);
+    let entry = &options.options[0];
+    assert_eq!(
+        entry.name,
+        slang::CompilerOptionName::TraceCoverageBindlessIndex
+    );
+    assert_eq!(
+        entry.value.kind,
+        slang::sys::slang_CompilerOptionValueKind::Int
+    );
+    assert_eq!(entry.value.intValue0, 7);
+    assert_eq!(entry.value.intValue1, 0);
+}
+
+#[test]
+fn bitfield_packing_rules_option() {
+    for (rules, expected) in [
+        (slang::BitfieldPackingRules::Default, 0),
+        (slang::BitfieldPackingRules::Msvc, 1),
+        (slang::BitfieldPackingRules::LegacyMSBFirstMSVC, 2),
+    ] {
+        let options = slang::CompilerOptions::default().bitfield_packing_rules(rules);
+
+        assert_eq!(options.options.len(), 1);
+        let entry = &options.options[0];
+        assert_eq!(entry.name, slang::CompilerOptionName::BitfieldPackingRules);
+        assert_eq!(
+            entry.value.kind,
+            slang::sys::slang_CompilerOptionValueKind::Int
+        );
+        assert_eq!(entry.value.intValue0, expected);
+        assert_eq!(entry.value.intValue1, 0);
+    }
+}
+
+#[test]
 fn compile() {
     let global_session = slang::GlobalSession::new().unwrap();
 
