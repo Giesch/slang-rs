@@ -657,7 +657,12 @@ pub enum slang_CompilerOptionName {
     TraceCoverageBindlessIndex = 158,
     GetCompilerPath = 159,
     BitfieldPackingRules = 160,
-    CountOf = 161,
+    DisableNotes = 161,
+    DiagnosticFormat = 162,
+    EnableExtendedHLSLBackwardsCompatibility = 163,
+    HLSLMethodsMutatingByDefault = 164,
+    ValidateWithDownstreamCompiler = 165,
+    CountOf = 166,
 }
 #[repr(i32)]
 #[derive(Debug, Copy, Clone, Hash, PartialEq, Eq)]
@@ -968,13 +973,13 @@ pub struct slang_TargetDesc {
     pub profile: SlangProfileID,
     #[doc = " Flags for the code generation target. Currently unused."]
     pub flags: SlangTargetFlags,
-    #[doc = " Default mode to use for floating-point operations on the target."]
+    #[doc = " Default mode to use for floating-point operations on the target.\n`SLANG_FLOATING_POINT_MODE_DEFAULT` keeps the mode set by the session's\n`compilerOptionEntries` (`FloatingPointMode`), if any; any other value overrides it.\nTo get the compiler's default mode on this target when the session sets another one, add\na `FloatingPointMode` entry with value `SLANG_FLOATING_POINT_MODE_DEFAULT` to this\ntarget's `compilerOptionEntries`; that entry takes precedence over this field."]
     pub floatingPointMode: SlangFloatingPointMode,
-    #[doc = " The line directive mode for output source code."]
+    #[doc = " The line directive mode for output source code.\n`SLANG_LINE_DIRECTIVE_MODE_DEFAULT` keeps the mode set by the session's\n`compilerOptionEntries` (`LineDirectiveMode`), if any; any other value overrides it.\nTo get the compiler's default mode on this target when the session sets another one, add\na `LineDirectiveMode` entry with value `SLANG_LINE_DIRECTIVE_MODE_DEFAULT` to this\ntarget's `compilerOptionEntries`; that entry takes precedence over this field."]
     pub lineDirectiveMode: SlangLineDirectiveMode,
-    #[doc = " Whether to force `scalar` layout for glsl shader storage buffers."]
+    #[doc = " Whether to force `scalar` layout for glsl shader storage buffers.\n`true` forces it, unless this target's `compilerOptionEntries` set `GLSLForceScalarLayout`\nto 0. `false` keeps the session's `GLSLForceScalarLayout` option, if any; to turn scalar\nlayout off for this target only when the session turns it on, add a\n`GLSLForceScalarLayout` entry with value 0 to this target's `compilerOptionEntries`."]
     pub forceGLSLScalarBufferLayout: bool,
-    #[doc = " Pointer to an array of compiler option entries, whose size is compilerOptionEntryCount."]
+    #[doc = " Pointer to an array of compiler option entries, whose size is compilerOptionEntryCount.\nThey are applied after `floatingPointMode`, `lineDirectiveMode` and\n`forceGLSLScalarBufferLayout`, so an entry for the same option takes precedence over the\nfield."]
     pub compilerOptionEntries: *const slang_CompilerOptionEntry,
     #[doc = " Number of additional compiler option entries."]
     pub compilerOptionEntryCount: u32,
